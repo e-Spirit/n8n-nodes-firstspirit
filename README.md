@@ -1,7 +1,7 @@
 # n8n-nodes-firstspirit
 
 > **Recommended for development and testing while in beta.** This node is built for FirstSpirit REST API
-> version 0.0.25-beta. As the API continues to evolve, both the API and this node's operations, parameters
+> version 0.0.32-beta. As the API continues to evolve, both the API and this node's operations, parameters
 > and behaviour may change without prior notice. Production use is not recommended at this stage.
 
 ## Overview
@@ -74,7 +74,7 @@ get it depends on how your FirstSpirit is operated.
 
 - **FirstSpirit**: a current FirstSpirit version
 - **Application server**: standalone Apache Tomcat
-- **FirstSpirit REST module**: [Download](https://artifactory.e-spirit.hosting/ui/native/repo/com/crownpeak/firstspirit/modules/fs-rest-service/0.0.25-beta/fs-rest-service-0.0.25-beta.fsm) and install the FirstSpirit REST API module (version 0.0.25-beta)
+- **FirstSpirit REST module**: [Download](https://artifactory.e-spirit.hosting/ui/native/repo/com/crownpeak/firstspirit/modules/fs-rest-service/0.0.32-beta/fs-rest-service-0.0.32-beta.fsm) and install the FirstSpirit REST API module (version 0.0.32-beta)
   The download requires a login to the FirstSpirit Artifactory, which FirstSpirit customers have.
 
 See the [FirstSpirit REST API documentation](https://docs.crownpeak.com/restapi/) for the API and for
