@@ -58,13 +58,27 @@ describe('shared description fields', () => {
 		expect(releasedFieldInstance.description).not.toMatch(/\.$/);
 
 		// jsonBodyField: no period
-		const jsonFieldInstance = jsonBodyField({ resource: ['page'] });
+		const jsonFieldInstance = jsonBodyField({ resource: ['page'] }, { a: 1 });
 		expect(jsonFieldInstance.description).not.toMatch(/\.$/);
 
 		// returnAll and limit: exact n8n-mandated wording (no periods)
 		const [returnAll, limit] = returnAllFields({ resource: ['search'] });
 		expect(returnAll.description).toBe('Whether to return all results or only up to a given limit');
 		expect(limit.description).toBe('Max number of results to return');
+	});
+
+	it('pre-fills the JSON body with the formatted example', () => {
+		const field = jsonBodyField(
+			{ resource: ['page'] },
+			{ name: '<editor name>', nested: { a: [1] } },
+		);
+		expect(field.default).toBe(
+			JSON.stringify({ name: '<editor name>', nested: { a: [1] } }, null, 2),
+		);
+		expect(JSON.parse(field.default as string)).toEqual({
+			name: '<editor name>',
+			nested: { a: [1] },
+		});
 	});
 
 	it('hides the limit field when Return All is on', () => {

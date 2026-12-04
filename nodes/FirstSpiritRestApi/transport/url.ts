@@ -24,7 +24,9 @@ export function resolvePath(route: OperationRoute, params: Record<string, unknow
 	if (route.languageSuffix) {
 		const language = params.language;
 		if (language !== undefined && language !== null && language !== '') {
-			path += `/${encodeURIComponent(String(language))}`;
+			const segment = `/${encodeURIComponent(String(language))}`;
+			const at = route.languageInfix === undefined ? -1 : path.lastIndexOf(route.languageInfix);
+			path = at === -1 ? path + segment : path.slice(0, at) + segment + path.slice(at);
 		}
 	}
 

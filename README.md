@@ -30,7 +30,7 @@ This module is useful for organizations looking to build automated content pipel
 
 <!-- resources:start -->
 
-The node covers 159 operations across 18 resources.
+The node covers 195 operations across 18 resources.
 
 <!-- prettier-ignore -->
 | Resource | Covers | Operations |
@@ -38,21 +38,21 @@ The node covers 159 operations across 18 resources.
 | Data Source | Data sources of a project | 3 |
 | Dataset | Datasets of a data source, including form editors and revisions | 10 |
 | Document Group | Document groups for page references | 3 |
-| Folder | Page, page reference and media folders: read and rename | 6 |
-| Format Template | Format templates and their channel sources | 7 |
+| Folder | Page, page reference, media and template folders: read, create, update and delete | 16 |
+| Format Template | Format templates and their channel sources | 10 |
 | Global Content | Global content pages with bodies, sections, form editors and project properties | 14 |
-| Link Template | Link templates with GOM, rules and channel sources | 12 |
-| Media | Media with binary data, resolutions, revisions, usages and actions | 13 |
+| Link Template | Link templates with GOM, rules and channel sources | 16 |
+| Media | Media with binary data, resolutions, revisions, usages and actions | 14 |
 | Module | FirstSpirit modules: list, read, install and delete | 4 |
-| Page | Pages with bodies, form editors, metadata, revisions, usages and actions | 17 |
-| Page Reference | Page references with settings, revisions and actions | 10 |
-| Page Template | Page templates with bodies, GOM, rules and channel sources | 16 |
+| Page | Pages with bodies, form editors, metadata, revisions, usages and actions | 21 |
+| Page Reference | Page references with settings, revisions and actions | 11 |
+| Page Template | Page templates with bodies, GOM, rules and channel sources | 20 |
 | Project | Projects with their languages, resolutions, settings and template sets | 10 |
-| Schema | Schemas (read only) | 2 |
-| Script | Scripts with code, GOM and execution | 9 |
+| Schema | Schemas (read only) | 3 |
+| Script | Scripts with code, GOM and execution | 10 |
 | Search | Search by text, element ID or UID, and for external and invalid references | 5 |
-| Section | Sections of a page body with form editors | 6 |
-| Section Template | Section templates with GOM, rules and channel sources | 12 |
+| Section | Sections of a page body with form editors | 9 |
+| Section Template | Section templates with GOM, rules and channel sources | 16 |
 
 <!-- resources:end -->
 

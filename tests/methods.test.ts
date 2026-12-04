@@ -2,6 +2,7 @@ import { INodeProperties } from 'n8n-workflow';
 import { listSearch } from '../nodes/FirstSpiritRestApi/methods/listSearch';
 import { loadOptions } from '../nodes/FirstSpiritRestApi/methods/loadOptions';
 import { methods } from '../nodes/FirstSpiritRestApi/methods';
+import { operationRoutes } from '../nodes/FirstSpiritRestApi/operations';
 import { nodeProperties } from '../nodes/FirstSpiritRestApi/descriptions';
 
 function contextReturning(response: unknown, projectId: unknown = '1') {
@@ -75,6 +76,302 @@ describe('listSearch.searchPages', () => {
 		const result = await listSearch.searchPages.call(context as never);
 
 		expect(result.results).toEqual([{ name: 'Homepage', value: 'homepage' }]);
+	});
+});
+
+describe('listSearch template DOM editors', () => {
+	const cases = [
+		['searchPageTemplateEditors', '/templates/page-templates/home/gom/form'],
+		['searchSectionTemplateEditors', '/templates/section-templates/home/gom/form'],
+		['searchLinkTemplateEditors', '/templates/link-templates/home/gom/form'],
+	] as const;
+
+	it.each(cases)('%s lists the editors of the selected template', async (method, path) => {
+		const { context, httpRequest } = contextReturning({
+			editors: [
+				{ name: 'st_text', type: 'CMS_INPUT_DOM' },
+				{ name: 'st_title', type: 'CMS_INPUT_TEXT' },
+			],
+		});
+		context.getCurrentNodeParameter.mockImplementation((name: string) =>
+			name === 'templateUid' ? 'home' : '1',
+		);
+
+		const result = await listSearch[method].call(context as never);
+
+		expect(httpRequest.mock.calls[0][0].url).toContain(path);
+		expect(result.results).toEqual([
+			{ name: 'st_text (CMS_INPUT_DOM)', value: 'st_text' },
+			{ name: 'st_title (CMS_INPUT_TEXT)', value: 'st_title' },
+		]);
+	});
+
+	it.each(cases)('%s returns nothing while no template is selected', async (method) => {
+		const { context, httpRequest } = contextReturning({ editors: [] });
+		context.getCurrentNodeParameter.mockImplementation((name: string) =>
+			name === 'templateUid' ? '' : '1',
+		);
+
+		const result = await listSearch[method].call(context as never);
+
+		expect(result.results).toEqual([]);
+		expect(httpRequest).not.toHaveBeenCalled();
+	});
+});
+
+// ── Folder search (breadth-first walk from the store root) ────────────────────
+
+describe('listSearch folder search', () => {
+	/** Serves one FolderContentDTO per request path; unknown paths answer 404. */
+	function folderTree(tree: Record<string, Array<{ name: string; type: string }>>) {
+		const requested: string[] = [];
+		const httpRequest = jest.fn(async (options: { url: string }) => {
+			const marker = '-folders/';
+			const at = options.url.indexOf(marker);
+			const path = decodeURIComponent(options.url.slice(at + marker.length));
+			requested.push(path);
+			if (!(path in tree)) throw new Error('404');
+			return { uid: path, children: tree[path] };
+		});
+		return { httpRequest, requested };
+	}
+
+	function contextFor(
+		httpRequest: jest.Mock,
+		current: Record<string, string>,
+	): Record<string, unknown> {
+		return {
+			getCredentials: jest.fn().mockResolvedValue({
+				username: 'u',
+				password: 'p',
+				baseUrl: 'https://host/rest',
+			}),
+			getNode: jest.fn().mockReturnValue({ name: 'FirstSpirit REST API' }),
+			getCurrentNodeParameter: jest.fn((name: string) => current[name] ?? ''),
+			helpers: {
+				httpRequestWithAuthentication: (_credential: string, options: unknown) =>
+					httpRequest(options as { url: string }),
+			},
+		};
+	}
+
+	const tree = {
+		root: [
+			{ name: 'marketing', type: 'pagefolder' },
+			{ name: 'home', type: 'page' },
+			{ name: 'shop', type: 'pagefolder' },
+		],
+		'root/marketing': [{ name: 'news', type: 'pagefolder' }],
+		'root/marketing/news': [],
+		'root/shop': [{ name: 'banner', type: 'page' }],
+	};
+
+	it('lists the root and every sub-folder, leaving out leaves', async () => {
+		const { httpRequest } = folderTree(tree);
+		const context = contextFor(httpRequest, { projectId: '1', operation: 'getPageFolder' });
+
+		const result = await listSearch.searchFolders.call(context as never);
+
+		expect(result.results.map((r) => r.value)).toEqual([
+			'/',
+			'/marketing',
+			'/shop',
+			'/marketing/news',
+		]);
+	});
+
+	it('returns the parent folders in the format of the request body', async () => {
+		const { httpRequest } = folderTree(tree);
+		const context = contextFor(httpRequest, {
+			projectId: '1',
+			resource: 'page',
+			operation: 'move',
+		});
+
+		const result = await listSearch.searchParentFolders.call(context as never);
+
+		expect(result.results.map((r) => r.value)).toEqual([
+			'/',
+			'/marketing',
+			'/shop',
+			'/marketing/news',
+		]);
+	});
+
+	it('offers the same path format for folderPath and parent', async () => {
+		const { httpRequest } = folderTree(tree);
+		const current = { projectId: '1', resource: 'page', operation: 'move' };
+
+		const folders = await listSearch.searchFolders.call(contextFor(httpRequest, current) as never);
+		const parents = await listSearch.searchParentFolders.call(
+			contextFor(httpRequest, current) as never,
+		);
+
+		expect(folders.results).toEqual(parents.results);
+	});
+
+	it('still walks the store from its root', async () => {
+		const { httpRequest, requested } = folderTree(tree);
+		const context = contextFor(httpRequest, { projectId: '1', operation: 'getPageFolder' });
+
+		await listSearch.searchFolders.call(context as never);
+
+		expect(requested[0]).toBe('root');
+	});
+
+	it('filters case insensitively', async () => {
+		const { httpRequest } = folderTree(tree);
+		const context = contextFor(httpRequest, { projectId: '1', operation: 'getPageFolder' });
+
+		const result = await listSearch.searchFolders.call(context as never, 'NEWS');
+
+		expect(result.results.map((r) => r.value)).toEqual(['/marketing/news']);
+	});
+
+	it('stops after 100 folders instead of walking the whole store', async () => {
+		const wide = {
+			root: Array.from({ length: 150 }, (_, i) => ({ name: `f${i}`, type: 'pagefolder' })),
+		} as Record<string, Array<{ name: string; type: string }>>;
+		const { httpRequest } = folderTree(wide);
+		const context = contextFor(httpRequest, { projectId: '1', operation: 'getPageFolder' });
+
+		const result = await listSearch.searchFolders.call(context as never);
+
+		expect(result.results).toHaveLength(100);
+	});
+
+	it('keeps a folder whose request fails and continues with the remaining folders', async () => {
+		// 'root/shop' is missing from the tree, so its request fails (404) like a 403 would.
+		const { httpRequest, requested } = folderTree({
+			root: tree.root,
+			'root/marketing': tree['root/marketing'],
+			'root/marketing/news': [],
+		});
+		const context = contextFor(httpRequest, { projectId: '1', operation: 'getPageFolder' });
+
+		const result = await listSearch.searchFolders.call(context as never);
+
+		expect(result.results.map((r) => r.value)).toEqual([
+			'/',
+			'/marketing',
+			'/shop',
+			'/marketing/news',
+		]);
+		expect(requested).toContain('root/marketing/news');
+	});
+
+	it('returns an empty list when the request for the root fails', async () => {
+		const { httpRequest } = folderTree({});
+		const context = contextFor(httpRequest, { projectId: '1', operation: 'getPageFolder' });
+
+		const result = await listSearch.searchFolders.call(context as never);
+
+		expect(result.results).toEqual([]);
+	});
+
+	it.each([
+		['getMediumFolder', 'medium-folders'],
+		['updatePageFolder', 'page-folders'],
+		['deletePageReferenceFolder', 'page-reference-folders'],
+	])('picks the store from the operation %s', async (operation, segment) => {
+		const { httpRequest } = folderTree({ root: [] });
+		const context = contextFor(httpRequest, { projectId: '1', operation });
+
+		await listSearch.searchFolders.call(context as never);
+
+		expect(httpRequest.mock.calls[0][0].url).toContain(`/${segment}/root`);
+	});
+
+	it('uses the selected template store for template folders', async () => {
+		const { httpRequest } = folderTree({ root: [] });
+		const context = contextFor(httpRequest, {
+			projectId: '1',
+			operation: 'getTemplateFolder',
+			container: 'schemas',
+		});
+
+		await listSearch.searchFolders.call(context as never);
+
+		expect(httpRequest.mock.calls[0][0].url).toContain('/template-folders/schemas/root');
+	});
+
+	it('resolves a folder store for every folder operation', async () => {
+		// folderStore derives the store from the operation name; an operation whose name
+		// matches none of the store keywords would silently show an empty folder list.
+		const folderOperations = operationRoutes
+			.filter((route) => route.resource === 'folder')
+			.map((route) => route.operation);
+		expect(folderOperations.length).toBeGreaterThan(0);
+
+		for (const operation of folderOperations) {
+			const segment = operation.includes('PageReference')
+				? 'page-reference-folders'
+				: operation.includes('Page')
+					? 'page-folders'
+					: operation.includes('Medium')
+						? 'medium-folders'
+						: 'template-folders';
+			const { httpRequest } = folderTree({ root: [] });
+			const context = contextFor(httpRequest, {
+				projectId: '1',
+				resource: 'folder',
+				operation,
+				container: 'schemas',
+			});
+
+			await listSearch.searchFolders.call(context as never);
+
+			expect({ operation, calls: httpRequest.mock.calls.length }).toEqual({ operation, calls: 1 });
+			expect(httpRequest.mock.calls[0][0].url).toContain(`/${segment}/`);
+		}
+	});
+
+	it.each([
+		['script', 'scripts'],
+		['schema', 'schemas'],
+		['formatTemplate', 'format-templates'],
+		['linkTemplate', 'link-templates'],
+		['pageTemplate', 'page-templates'],
+		['sectionTemplate', 'section-templates'],
+	])('uses the %s store as parent folder list of move', async (resource, container) => {
+		const { httpRequest } = folderTree({ root: [] });
+		const context = contextFor(httpRequest, { projectId: '1', resource, operation: 'move' });
+
+		await listSearch.searchParentFolders.call(context as never);
+
+		expect(httpRequest.mock.calls[0][0].url).toContain(`/template-folders/${container}/root`);
+	});
+
+	it.each([
+		['media', 'medium-folders'],
+		['page', 'page-folders'],
+		['pageReference', 'page-reference-folders'],
+	])('uses the %s folders as parent folder list of move', async (resource, segment) => {
+		const { httpRequest } = folderTree({ root: [] });
+		const context = contextFor(httpRequest, { projectId: '1', resource, operation: 'move' });
+
+		await listSearch.searchParentFolders.call(context as never);
+
+		expect(httpRequest.mock.calls[0][0].url).toContain(`/${segment}/root`);
+	});
+
+	it('returns an empty list without a project', async () => {
+		const { httpRequest } = folderTree(tree);
+		const context = contextFor(httpRequest, { operation: 'getPageFolder' });
+
+		const result = await listSearch.searchFolders.call(context as never);
+
+		expect(result.results).toEqual([]);
+		expect(httpRequest).not.toHaveBeenCalled();
+	});
+
+	it('returns an empty list when the server fails', async () => {
+		const { httpRequest } = folderTree({});
+		const context = contextFor(httpRequest, { projectId: '1', operation: 'getPageFolder' });
+
+		const result = await listSearch.searchFolders.call(context as never);
+
+		expect(result.results).toEqual([]);
 	});
 });
 

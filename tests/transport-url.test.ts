@@ -1,4 +1,5 @@
 import { buildUrl, normalizeBaseUrl, resolvePath } from '../nodes/FirstSpiritRestApi/transport/url';
+import { operationRoutes } from '../nodes/FirstSpiritRestApi/operations';
 import { OperationRoute } from '../nodes/FirstSpiritRestApi/types';
 
 const getPage: OperationRoute = {
@@ -37,6 +38,29 @@ const search: OperationRoute = {
 	query: ['q', 'page', 'size'],
 	paginated: true,
 	specPaths: ['GET /v1/projects/{projectId}/search'],
+};
+
+const getDomLinks: OperationRoute = {
+	resource: 'page',
+	operation: 'getDomLinks',
+	method: 'GET',
+	path: '/v1/projects/{projectId}/pages/{pageUid}/form/{editorName}/links/',
+	languageSuffix: true,
+	languageInfix: '/links',
+	specPaths: [
+		'GET /v1/projects/{projectId}/pages/{pageUid}/form/{editorName}/links/',
+		'GET /v1/projects/{projectId}/pages/{pageUid}/form/{editorName}/{language}/links/',
+	],
+};
+
+const getDomLink: OperationRoute = {
+	...getDomLinks,
+	operation: 'getDomLink',
+	path: '/v1/projects/{projectId}/pages/{pageUid}/form/{editorName}/links/{index}',
+	specPaths: [
+		'GET /v1/projects/{projectId}/pages/{pageUid}/form/{editorName}/links/{index}',
+		'GET /v1/projects/{projectId}/pages/{pageUid}/form/{editorName}/{language}/links/{index}',
+	],
 };
 
 describe('normalizeBaseUrl', () => {
@@ -116,6 +140,63 @@ describe('resolvePath', () => {
 
 	it('throws when a required placeholder is missing', () => {
 		expect(() => resolvePath(getPage, { projectId: '1' })).toThrow(/pageUid/);
+	});
+});
+
+describe('resolvePath — language infix', () => {
+	const base = { projectId: '1', pageUid: 'home', editorName: 'st_text' };
+
+	it('leaves the path unchanged when no language is given', () => {
+		expect(resolvePath(getDomLinks, base)).toBe('/v1/projects/1/pages/home/form/st_text/links/');
+		expect(resolvePath(getDomLinks, { ...base, language: '' })).toBe(
+			'/v1/projects/1/pages/home/form/st_text/links/',
+		);
+	});
+
+	it('inserts the language before the infix instead of appending it', () => {
+		expect(resolvePath(getDomLinks, { ...base, language: 'DE' })).toBe(
+			'/v1/projects/1/pages/home/form/st_text/DE/links/',
+		);
+	});
+
+	it('inserts the language before the infix when an index follows', () => {
+		expect(resolvePath(getDomLink, { ...base, index: '2', language: 'DE' })).toBe(
+			'/v1/projects/1/pages/home/form/st_text/DE/links/2',
+		);
+		expect(resolvePath(getDomLink, { ...base, index: '2' })).toBe(
+			'/v1/projects/1/pages/home/form/st_text/links/2',
+		);
+	});
+
+	it('does not touch an editor that is itself called links', () => {
+		expect(
+			resolvePath(getDomLink, { ...base, editorName: 'links', index: '0', language: 'EN' }),
+		).toBe('/v1/projects/1/pages/home/form/links/EN/links/0');
+	});
+
+	it('encodes the language', () => {
+		expect(resolvePath(getDomLinks, { ...base, language: 'a/b' })).toBe(
+			'/v1/projects/1/pages/home/form/st_text/a%2Fb/links/',
+		);
+	});
+});
+
+describe('resolvePath — inline link index', () => {
+	const getDomLink = operationRoutes.find(
+		(route) => route.resource === 'page' && route.operation === 'getDomLink',
+	) as OperationRoute;
+
+	it('rejects an empty link index instead of falling back to the list endpoint', () => {
+		// A stale empty "index" (e.g. left over from the move operation) must fail loudly.
+		expect(() =>
+			resolvePath(getDomLink, { projectId: 'p', pageUid: 'u', editorName: 'e', index: '' }),
+		).toThrow('Missing value for path parameter "index"');
+	});
+
+	it('resolves a numeric link index, including 0', () => {
+		expect(
+			resolvePath(getDomLink, { projectId: 'p', pageUid: 'u', editorName: 'e', index: 0 }),
+		).toBe('/v1/projects/p/pages/u/form/e/links/0');
 	});
 });
 

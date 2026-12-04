@@ -101,6 +101,96 @@ async function searchBy(
 	return { results };
 }
 
+// ── Folder search ─────────────────────────────────────────────────────────────
+//
+// The API has no "all folders" endpoint, so the folder tree is walked breadth-first from 'root'
+// through the get…Folder routes. The walk stops once MAX_FOLDERS folders are collected; the
+// dropdown hints at that limit, and By ID reaches every other folder.
+
+const MAX_FOLDERS = 100;
+
+/** Template store container addressed by the move operation of each resource. */
+const TEMPLATE_CONTAINERS: Record<string, string> = {
+	script: 'scripts',
+	schema: 'schemas',
+	formatTemplate: 'format-templates',
+	linkTemplate: 'link-templates',
+	pageTemplate: 'page-templates',
+	sectionTemplate: 'section-templates',
+};
+
+interface FolderStore {
+	/** The get…Folder operation of the folder resource that reads this store. */
+	operation: string;
+	container?: string;
+}
+
+function folderStore(this: ILoadOptionsFunctions): FolderStore | undefined {
+	const resource = currentParam.call(this, 'resource');
+	const operation = currentParam.call(this, 'operation');
+	const container = currentParam.call(this, 'container');
+
+	if (resource === 'media') return { operation: 'getMediumFolder' };
+	if (resource === 'page') return { operation: 'getPageFolder' };
+	if (resource === 'pageReference') return { operation: 'getPageReferenceFolder' };
+	if (resource in TEMPLATE_CONTAINERS) {
+		return { operation: 'getTemplateFolder', container: TEMPLATE_CONTAINERS[resource] };
+	}
+
+	// The folder resource: its store follows from the operation name.
+	if (operation.includes('PageReference')) return { operation: 'getPageReferenceFolder' };
+	if (operation.includes('Page')) return { operation: 'getPageFolder' };
+	if (operation.includes('Medium')) return { operation: 'getMediumFolder' };
+	if (operation.includes('Template')) return { operation: 'getTemplateFolder', container };
+	return undefined;
+}
+
+interface FolderContent {
+	children?: Array<{ name?: string; type?: string | null }>;
+}
+
+async function searchFolderTree(
+	this: ILoadOptionsFunctions,
+	filter?: string,
+): Promise<INodeListSearchResult> {
+	const store = folderStore.call(this);
+	const projectId = currentProjectId.call(this);
+	if (store === undefined || projectId === '') return { results: [] };
+	if (store.operation === 'getTemplateFolder' && !store.container) return { results: [] };
+	const route = findRoute('folder', store.operation);
+	if (route === undefined) return { results: [] };
+
+	const paths = ['root'];
+	for (let next = 0; next < paths.length && paths.length < MAX_FOLDERS; next++) {
+		let response: FolderContent;
+		try {
+			response = (await firstSpiritApiRequest.call(this, {
+				route,
+				params: { projectId, container: store.container, '**': paths[next] },
+			})) as FolderContent;
+		} catch {
+			// Without the root there is nothing to offer; a failing sub-folder (e.g. 403)
+			// stays in the list, only its children are missing.
+			if (next === 0) return { results: [] };
+			continue;
+		}
+		for (const child of response.children ?? []) {
+			if (!child.name || !child.type?.toLowerCase().endsWith('folder')) continue;
+			if (paths.length >= MAX_FOLDERS) break;
+			paths.push(`${paths[next]}/${child.name}`);
+		}
+	}
+
+	const results: INodeListSearchItems[] = paths
+		.map((path) => {
+			// Shown the way request bodies address folders: '/marketing', the root is '/'.
+			const value = path.slice('root'.length) || '/';
+			return { name: value, value };
+		})
+		.filter((item) => matches(item.name, filter));
+	return { results };
+}
+
 const byId = (entry: Entry) => String(entry.id ?? '');
 const byGid = (entry: Entry) => String((entry as Record<string, unknown>).gid ?? '');
 const byUid = (entry: Entry) => String(entry.uid ?? '');
@@ -173,7 +263,10 @@ export const listSearch = {
 		}
 		if (pageUid === '') return { results: [] };
 
-		const response = await firstSpiritApiRequest.call(this, { route, params: { projectId, pageUid } });
+		const response = await firstSpiritApiRequest.call(this, {
+			route,
+			params: { projectId, pageUid },
+		});
 		const results: INodeListSearchItems[] = extractItems(response)
 			.map((raw) => raw as Entry)
 			.map((entry) => ({ name: label(entry), value: byName(entry) }))
@@ -329,7 +422,10 @@ export const listSearch = {
 		if (projectId === '') return { results: [] };
 		const gcaUid = currentParam.call(this, 'gcaUid');
 		if (gcaUid === '') return { results: [] };
-		const response = await firstSpiritApiRequest.call(this, { route, params: { projectId, gcaUid } });
+		const response = await firstSpiritApiRequest.call(this, {
+			route,
+			params: { projectId, gcaUid },
+		});
 		const results: INodeListSearchItems[] = extractItems(response)
 			.map((raw) => raw as Entry)
 			.map((entry) => ({ name: label(entry), value: byName(entry) }))
@@ -409,6 +505,30 @@ export const listSearch = {
 		if (pageTemplateUid === '') return { results: [] };
 		return searchFormEditors.call(this, 'pageTemplate', 'getGomForm', { pageTemplateUid }, filter);
 	},
+	async searchFolders(this: ILoadOptionsFunctions, filter?: string) {
+		return searchFolderTree.call(this, filter);
+	},
+	async searchParentFolders(this: ILoadOptionsFunctions, filter?: string) {
+		return searchFolderTree.call(this, filter);
+	},
+	async searchPageTemplateEditors(this: ILoadOptionsFunctions, filter?: string) {
+		const pageTemplateUid = currentParam.call(this, 'templateUid');
+		return searchFormEditors.call(this, 'pageTemplate', 'getGomForm', { pageTemplateUid }, filter);
+	},
+	async searchSectionTemplateEditors(this: ILoadOptionsFunctions, filter?: string) {
+		const sectionTemplateUid = currentParam.call(this, 'templateUid');
+		return searchFormEditors.call(
+			this,
+			'sectionTemplate',
+			'getGomForm',
+			{ sectionTemplateUid },
+			filter,
+		);
+	},
+	async searchLinkTemplateEditors(this: ILoadOptionsFunctions, filter?: string) {
+		const linkTemplateUid = currentParam.call(this, 'templateUid');
+		return searchFormEditors.call(this, 'linkTemplate', 'getGomForm', { linkTemplateUid }, filter);
+	},
 	async searchPageFormEditors(this: ILoadOptionsFunctions, filter?: string) {
 		const pageUid = currentParam.call(this, 'pageUid');
 		return searchFormEditors.call(this, 'page', 'getForm', { pageUid }, filter);
@@ -482,7 +602,10 @@ export const listSearch = {
 		if (projectId === '') return { results: [] };
 		const pageUid = currentParam.call(this, 'pageUid');
 		if (pageUid === '') return { results: [] };
-		const response = await firstSpiritApiRequest.call(this, { route, params: { projectId, pageUid } });
+		const response = await firstSpiritApiRequest.call(this, {
+			route,
+			params: { projectId, pageUid },
+		});
 		const results: INodeListSearchItems[] = extractItems(response)
 			.map((raw) => raw as Entry)
 			.map((entry) => ({ name: label(entry), value: byId(entry) }))

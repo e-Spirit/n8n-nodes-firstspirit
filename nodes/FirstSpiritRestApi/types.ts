@@ -13,6 +13,12 @@ export interface OperationRoute {
 	path: string;
 	/** Appends '/{language}' when the optional Language field is filled. */
 	languageSuffix?: boolean;
+	/**
+	 * With `languageSuffix`: inserts '/{language}' before the last occurrence of this text in the
+	 * resolved path instead of appending it, for endpoints that carry the language mid-path
+	 * (e.g. '/links' turns '.../form/ed/links/2' into '.../form/ed/DE/links/2').
+	 */
+	languageInfix?: string;
 	/** Node parameter names appended as query string parameters when set. */
 	query?: string[];
 	body?: BodyKind;
@@ -22,8 +28,12 @@ export interface OperationRoute {
 	 * resourceLocator) and omitted from the body when their value is undefined or an empty string.
 	 */
 	bodyParams?: string[];
-	/** Type coercions for individual bodyParams. Only 'number' and 'boolean' need to be declared. */
-	bodyParamTypes?: Record<string, 'number' | 'boolean'>;
+	/**
+	 * Type coercions for individual bodyParams. Only 'number', 'boolean' and 'json' need to be
+	 * declared; 'json' parses a JSON text into an object (an already parsed object passes through);
+	 * 'languageMap' turns the language/name list entries into an object keyed by language.
+	 */
+	bodyParamTypes?: Record<string, 'number' | 'boolean' | 'json' | 'languageMap'>;
 	/**
 	 * Maps body key → node parameter name when they differ.
 	 * E.g. { name: 'editorName' } reads 'editorName' from the node but writes it as 'name' in the body.

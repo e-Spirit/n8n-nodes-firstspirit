@@ -1,5 +1,11 @@
 import { INodeProperties } from 'n8n-workflow';
-import { releasedField, renameBodyFields, resourceLocatorField, stringField } from './shared';
+import {
+	releasedField,
+	renameBodyFields,
+	resourceLocatorField,
+	stringField,
+	moveFields,
+} from './shared';
 
 const show = { resource: ['pageReference'] };
 
@@ -12,6 +18,7 @@ const pageReferenceUidOperations = [
 	'getSettings',
 	'rename',
 	'updateSettings',
+	'move',
 ];
 
 const renameOperations = ['rename'];
@@ -41,6 +48,7 @@ export const pageReferenceDescription: INodeProperties[] = [
 				action: 'Get all revisions of a page reference',
 			},
 			{ name: 'Get Settings', value: 'getSettings', action: 'Get settings for a page reference' },
+			{ name: 'Move', value: 'move', action: 'Move a page reference' },
 			{ name: 'Rename', value: 'rename', action: 'Rename a page reference' },
 			{
 				name: 'Update Settings',
@@ -113,4 +121,5 @@ export const pageReferenceDescription: INodeProperties[] = [
 		description: 'Whether the page reference should be shown in the sitemap',
 	},
 	...renameBodyFields({ resource: ['pageReference'], operation: renameOperations }),
+	...moveFields({ resource: ['pageReference'], operation: ['move'] }),
 ];

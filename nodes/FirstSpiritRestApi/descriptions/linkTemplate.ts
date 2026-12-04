@@ -1,5 +1,14 @@
 import { INodeProperties } from 'n8n-workflow';
-import { resourceLocatorField, stringField, templateSetUidField, textBodyField } from './shared';
+import {
+	resourceLocatorField,
+	stringField,
+	templateSetUidField,
+	textBodyField,
+	moveFields,
+	jsonBodyField,
+	domEditorSetExample,
+	domEditorValidateExample,
+} from './shared';
 
 const show = { resource: ['linkTemplate'] };
 
@@ -14,9 +23,12 @@ const linkTemplateUidOperations = [
 	'setChannelSource',
 	'setGom',
 	'setRules',
+	'move',
 ];
 
 const templateSetUidOperations = ['getChannelSource', 'setChannelSource'];
+
+const domEditorOperations = ['getDomEditor', 'setDomEditor', 'validateDomEditor'];
 
 export const linkTemplateDescription: INodeProperties[] = [
 	{
@@ -40,6 +52,11 @@ export const linkTemplateDescription: INodeProperties[] = [
 				value: 'getChannelSources',
 				action: 'Get all channel sources of a link template',
 			},
+			{
+				name: 'Get DOM Editor',
+				value: 'getDomEditor',
+				action: 'Get the DOM editor configuration of a link template',
+			},
 			{ name: 'Get GOM', value: 'getGom', action: 'Get the form definition of a link template' },
 			{ name: 'Get GOM Form', value: 'getGomForm', action: 'Get the form of a link template' },
 			{ name: 'Get Many', value: 'getAll', action: 'Get many link templates' },
@@ -48,16 +65,27 @@ export const linkTemplateDescription: INodeProperties[] = [
 				value: 'getRules',
 				action: 'Get the ruleset definition of a link template',
 			},
+			{ name: 'Move', value: 'move', action: 'Move a link template' },
 			{
 				name: 'Set Channel Source',
 				value: 'setChannelSource',
 				action: 'Set a channel source of a link template',
+			},
+			{
+				name: 'Set DOM Editor',
+				value: 'setDomEditor',
+				action: 'Set the DOM editor configuration of a link template',
 			},
 			{ name: 'Set GOM', value: 'setGom', action: 'Set the form definition of a link template' },
 			{
 				name: 'Set Rules',
 				value: 'setRules',
 				action: 'Set the ruleset definition of a link template',
+			},
+			{
+				name: 'Validate DOM Editor',
+				value: 'validateDomEditor',
+				action: 'Validate a DOM value against a link template editor configuration',
 			},
 		],
 	},
@@ -77,4 +105,25 @@ export const linkTemplateDescription: INodeProperties[] = [
 		resource: ['linkTemplate'],
 		operation: ['setGom', 'setRules', 'setChannelSource'],
 	}),
+	...moveFields({ resource: ['linkTemplate'], operation: ['move'] }),
+	resourceLocatorField(
+		'templateUid',
+		'Link Template',
+		'The UID of the FirstSpirit link template',
+		'searchLinkTemplates',
+		{ resource: ['linkTemplate'], operation: domEditorOperations },
+	),
+	resourceLocatorField(
+		'editorName',
+		'DOM Editor',
+		'The DOM editor to address. Choose from the list, or specify a name using an <a href="https://docs.n8n.io/code/expressions/">expression</a>.',
+		'searchLinkTemplateEditors',
+		{ resource: ['linkTemplate'], operation: domEditorOperations },
+		'e.g. pt_text',
+	),
+	jsonBodyField({ resource: ['linkTemplate'], operation: ['setDomEditor'] }, domEditorSetExample),
+	jsonBodyField(
+		{ resource: ['linkTemplate'], operation: ['validateDomEditor'] },
+		domEditorValidateExample,
+	),
 ];

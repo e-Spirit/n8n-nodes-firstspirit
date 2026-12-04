@@ -5,11 +5,21 @@ import {
 	stringField,
 	templateSetUidField,
 	textBodyField,
+	moveFields,
 } from './shared';
 
 const show = { resource: ['script'] };
 
-const scriptNameOperations = ['delete', 'execute', 'get', 'getCode', 'getGom', 'setCode', 'setGom'];
+const scriptNameOperations = [
+	'delete',
+	'execute',
+	'get',
+	'getCode',
+	'getGom',
+	'setCode',
+	'setGom',
+	'move',
+];
 
 const templateSetUidOperations = ['getCode', 'setCode'];
 
@@ -33,6 +43,7 @@ export const scriptDescription: INodeProperties[] = [
 			},
 			{ name: 'Get GOM', value: 'getGom', action: 'Get script GOM definition' },
 			{ name: 'Get Many', value: 'getAll', action: 'Get many first spirit scripts for a project' },
+			{ name: 'Move', value: 'move', action: 'Move a script' },
 			{
 				name: 'Set Code',
 				value: 'setCode',
@@ -53,9 +64,10 @@ export const scriptDescription: INodeProperties[] = [
 		resource: ['script'],
 		operation: ['create'],
 	}),
-	jsonBodyField({ resource: ['script'], operation: ['execute'] }),
+	jsonBodyField({ resource: ['script'], operation: ['execute'] }, { '<variable name>': '<value>' }),
 	textBodyField('Script Code', 'The script code to write', {
 		resource: ['script'],
 		operation: ['setCode', 'setGom'],
 	}),
+	...moveFields({ resource: ['script'], operation: ['move'] }),
 ];

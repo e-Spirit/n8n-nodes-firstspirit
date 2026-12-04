@@ -1,5 +1,14 @@
 import { INodeProperties } from 'n8n-workflow';
-import { resourceLocatorField, stringField, templateSetUidField, textBodyField } from './shared';
+import {
+	resourceLocatorField,
+	stringField,
+	templateSetUidField,
+	textBodyField,
+	moveFields,
+	jsonBodyField,
+	domEditorSetExample,
+	domEditorValidateExample,
+} from './shared';
 
 const show = { resource: ['pageTemplate'] };
 
@@ -18,11 +27,14 @@ const pageTemplateUidOperations = [
 	'setGom',
 	'setRules',
 	'updateBody',
+	'move',
 ];
 
 const bodyNameOperations = ['updateBody', 'removeBody'];
 
 const templateSetUidOperations = ['getChannelSource', 'setChannelSource'];
+
+const domEditorOperations = ['getDomEditor', 'setDomEditor', 'validateDomEditor'];
 
 export const pageTemplateDescription: INodeProperties[] = [
 	{
@@ -52,6 +64,11 @@ export const pageTemplateDescription: INodeProperties[] = [
 				value: 'getChannelSources',
 				action: 'Get all channel sources of a page template',
 			},
+			{
+				name: 'Get DOM Editor',
+				value: 'getDomEditor',
+				action: 'Get the DOM editor configuration of a page template',
+			},
 			{ name: 'Get GOM', value: 'getGom', action: 'Get the form definition of a page template' },
 			{ name: 'Get GOM Form', value: 'getGomForm', action: 'Get the form of a page template' },
 			{ name: 'Get Many', value: 'getAll', action: 'Get many page templates' },
@@ -60,6 +77,7 @@ export const pageTemplateDescription: INodeProperties[] = [
 				value: 'getRules',
 				action: 'Get the ruleset definition of a page template',
 			},
+			{ name: 'Move', value: 'move', action: 'Move a page template' },
 			{
 				name: 'Remove Body',
 				value: 'removeBody',
@@ -69,6 +87,11 @@ export const pageTemplateDescription: INodeProperties[] = [
 				name: 'Set Channel Source',
 				value: 'setChannelSource',
 				action: 'Set a channel source of a page template',
+			},
+			{
+				name: 'Set DOM Editor',
+				value: 'setDomEditor',
+				action: 'Set the DOM editor configuration of a page template',
 			},
 			{ name: 'Set GOM', value: 'setGom', action: 'Set the form definition of a page template' },
 			{
@@ -80,6 +103,11 @@ export const pageTemplateDescription: INodeProperties[] = [
 				name: 'Update Body',
 				value: 'updateBody',
 				action: 'Update a content area of a page template',
+			},
+			{
+				name: 'Validate DOM Editor',
+				value: 'validateDomEditor',
+				action: 'Validate a DOM value against a page template editor configuration',
 			},
 		],
 	},
@@ -124,4 +152,25 @@ export const pageTemplateDescription: INodeProperties[] = [
 		description:
 			'Which section templates may be used in this content area. Leave empty to allow all templates. Choose from the list, or specify IDs using an <a href="https://docs.n8n.io/code/expressions/">expression</a>.',
 	},
+	...moveFields({ resource: ['pageTemplate'], operation: ['move'] }),
+	resourceLocatorField(
+		'templateUid',
+		'Page Template',
+		'The UID of the FirstSpirit page template',
+		'searchPageTemplates',
+		{ resource: ['pageTemplate'], operation: domEditorOperations },
+	),
+	resourceLocatorField(
+		'editorName',
+		'DOM Editor',
+		'The DOM editor to address. Choose from the list, or specify a name using an <a href="https://docs.n8n.io/code/expressions/">expression</a>.',
+		'searchPageTemplateEditors',
+		{ resource: ['pageTemplate'], operation: domEditorOperations },
+		'e.g. pt_text',
+	),
+	jsonBodyField({ resource: ['pageTemplate'], operation: ['setDomEditor'] }, domEditorSetExample),
+	jsonBodyField(
+		{ resource: ['pageTemplate'], operation: ['validateDomEditor'] },
+		domEditorValidateExample,
+	),
 ];

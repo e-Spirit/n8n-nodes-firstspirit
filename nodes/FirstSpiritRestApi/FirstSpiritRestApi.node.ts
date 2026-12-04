@@ -122,6 +122,41 @@ export class FirstSpiritRestApi implements INodeType {
 	}
 }
 
+/** Turns the language/name list of a fixed collection into an object keyed by language. */
+function languageMap(
+	this: IExecuteFunctions,
+	paramName: string,
+	resolved: unknown,
+	itemIndex: number,
+): Record<string, string> | undefined {
+	const entries = (resolved as { entry?: Array<{ language?: unknown; name?: unknown }> }).entry;
+	if (!Array.isArray(entries) || entries.length === 0) return undefined;
+
+	const map: Record<string, string> = {};
+	for (const entry of entries) {
+		const raw = entry.language;
+		const language = String(
+			typeof raw === 'object' && raw !== null ? (raw as { value?: unknown }).value : raw,
+		);
+		if (language === '' || language === 'undefined') {
+			throw new NodeOperationError(
+				this.getNode(),
+				`Every entry of "${paramName}" needs a language`,
+				{ itemIndex },
+			);
+		}
+		if (language in map) {
+			throw new NodeOperationError(
+				this.getNode(),
+				`Duplicate language in "${paramName}": "${language}" occurs more than once`,
+				{ itemIndex },
+			);
+		}
+		map[language] = String(entry.name ?? '');
+	}
+	return map;
+}
+
 async function buildBody(
 	this: IExecuteFunctions,
 	route: ReturnType<typeof findRoute>,
@@ -139,7 +174,10 @@ async function buildBody(
 
 			if (resolved === undefined || resolved === '') continue;
 			const cast = route.bodyParamTypes?.[bodyKey];
-			if (cast === 'number') {
+			if (cast === 'languageMap') {
+				const map = languageMap.call(this, paramName, resolved, itemIndex);
+				if (map !== undefined) body[bodyKey] = map;
+			} else if (cast === 'number') {
 				const n = Number(resolved);
 				if (Number.isNaN(n)) {
 					throw new NodeOperationError(
@@ -151,6 +189,16 @@ async function buildBody(
 				body[bodyKey] = n;
 			} else if (cast === 'boolean') {
 				body[bodyKey] = resolved === true || resolved === 'true';
+			} else if (cast === 'json') {
+				try {
+					body[bodyKey] = typeof resolved === 'string' ? JSON.parse(resolved) : resolved;
+				} catch (error) {
+					throw new NodeOperationError(
+						this.getNode(),
+						`The parameter "${paramName}" is not valid JSON: ${(error as Error).message}`,
+						{ itemIndex },
+					);
+				}
 			} else {
 				body[bodyKey] = resolved;
 			}

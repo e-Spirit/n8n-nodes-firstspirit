@@ -6,6 +6,7 @@ import {
 	resolutionUidField,
 	resourceLocatorField,
 	stringField,
+	moveFields,
 } from './shared';
 
 const show = { resource: ['media'] };
@@ -22,6 +23,7 @@ const mediumUidOperations = [
 	'getUsages',
 	'rename',
 	'uploadBinaryData',
+	'move',
 ];
 
 const languageSuffixOperations = [
@@ -63,6 +65,7 @@ export const mediaDescription: INodeProperties[] = [
 			{ name: 'Get Revision', value: 'getRevision', action: 'Get a revision of a medium' },
 			{ name: 'Get Revisions', value: 'getRevisions', action: 'Get all revisions of a medium' },
 			{ name: 'Get Usages', value: 'getUsages', action: 'Get usages of a medium' },
+			{ name: 'Move', value: 'move', action: 'Move a medium' },
 			{ name: 'Rename', value: 'rename', action: 'Rename a medium' },
 			{
 				name: 'Upload Binary Data',
@@ -148,4 +151,5 @@ export const mediaDescription: INodeProperties[] = [
 		],
 	},
 	...renameBodyFields({ resource: ['media'], operation: renameOperations }),
+	...moveFields({ resource: ['media'], operation: ['move'] }),
 ];

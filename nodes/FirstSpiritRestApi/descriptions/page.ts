@@ -5,6 +5,9 @@ import {
 	renameBodyFields,
 	resourceLocatorField,
 	stringField,
+	moveFields,
+	jsonBodyField,
+	domLinkExample,
 } from './shared';
 
 const show = { resource: ['page'] };
@@ -25,11 +28,21 @@ const pageUidOperations = [
 	'rename',
 	'updateFormEditor',
 	'updateMetadataEditor',
+	'move',
+	'getDomLink',
+	'getDomLinks',
+	'updateDomLink',
 ];
 
 const bodyNameOperations = ['getBody'];
 
-const formEditorNameOperations = ['getFormEditor', 'updateFormEditor'];
+const formEditorNameOperations = [
+	'getFormEditor',
+	'updateFormEditor',
+	'getDomLink',
+	'getDomLinks',
+	'updateDomLink',
+];
 
 const metadataEditorNameOperations = ['getMetadataEditor', 'updateMetadataEditor'];
 
@@ -38,6 +51,9 @@ const languageSuffixOperations = [
 	'getMetadataEditor',
 	'updateFormEditor',
 	'updateMetadataEditor',
+	'getDomLink',
+	'getDomLinks',
+	'updateDomLink',
 ];
 
 const contentOperations = ['updateFormEditor', 'updateMetadataEditor'];
@@ -59,6 +75,16 @@ export const pageDescription: INodeProperties[] = [
 			{ name: 'Get', value: 'get', action: 'Get a page' },
 			{ name: 'Get Bodies', value: 'getBodies', action: 'Get bodies of a page' },
 			{ name: 'Get Body', value: 'getBody', action: 'Get a body of a page' },
+			{
+				name: 'Get DOM Link',
+				value: 'getDomLink',
+				action: 'Get an inline link of a DOM editor of a page',
+			},
+			{
+				name: 'Get DOM Links',
+				value: 'getDomLinks',
+				action: 'Get all inline links of a DOM editor of a page',
+			},
 			{ name: 'Get Form', value: 'getForm', action: 'Get the form of a page' },
 			{ name: 'Get Form Editor', value: 'getFormEditor', action: 'Get a form editor of a page' },
 			{ name: 'Get Many', value: 'getAll', action: 'Get many pages' },
@@ -71,7 +97,13 @@ export const pageDescription: INodeProperties[] = [
 			{ name: 'Get Revision', value: 'getRevision', action: 'Get a revision of a page' },
 			{ name: 'Get Revisions', value: 'getRevisions', action: 'Get all revisions of a page' },
 			{ name: 'Get Usages', value: 'getUsages', action: 'Get usages of a page' },
+			{ name: 'Move', value: 'move', action: 'Move a page' },
 			{ name: 'Rename', value: 'rename', action: 'Rename a page' },
+			{
+				name: 'Update DOM Link',
+				value: 'updateDomLink',
+				action: 'Update an inline link of a DOM editor of a page',
+			},
 			{
 				name: 'Update Form Editor',
 				value: 'updateFormEditor',
@@ -185,4 +217,16 @@ export const pageDescription: INodeProperties[] = [
 		description: 'The editor content value',
 	},
 	...renameBodyFields({ resource: ['page'], operation: renameOperations }),
+	...moveFields({ resource: ['page'], operation: ['move'] }),
+	{
+		displayName: 'Link Index',
+		name: 'index',
+		type: 'number',
+		required: true,
+		default: 0,
+		typeOptions: { minValue: 0 },
+		displayOptions: { show: { resource: ['page'], operation: ['getDomLink', 'updateDomLink'] } },
+		description: '0-based index of the inline link in the editor, as listed by Get DOM Links',
+	},
+	jsonBodyField({ resource: ['page'], operation: ['updateDomLink'] }, domLinkExample),
 ];

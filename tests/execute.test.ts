@@ -1,5 +1,6 @@
 import { NodeApiError, NodeOperationError } from 'n8n-workflow';
 import { collectParams, placeholderNames } from '../nodes/FirstSpiritRestApi/parameters';
+import { operationRoutes } from '../nodes/FirstSpiritRestApi/operations';
 import { OperationRoute } from '../nodes/FirstSpiritRestApi/types';
 import { FirstSpiritRestApi } from '../nodes/FirstSpiritRestApi/FirstSpiritRestApi.node';
 import * as binaryMod from '../nodes/FirstSpiritRestApi/transport/binary';
@@ -472,5 +473,233 @@ describe('FirstSpiritRestApi.execute — numeric body fields', () => {
 		);
 
 		expect(result[0][0].json.error).toMatch(/"index".*number/);
+	});
+});
+
+// ── Bodies of the REST API additions (move, create folder) ───────────────────
+
+describe('FirstSpiritRestApi.execute — move and folder bodies', () => {
+	const firstSpiritApiRequestMock = requestMod.firstSpiritApiRequest as jest.Mock;
+	const node = new FirstSpiritRestApi();
+
+	beforeEach(() => {
+		jest.clearAllMocks();
+		firstSpiritApiRequestMock.mockResolvedValue({ ok: true });
+	});
+
+	const move = { resource: 'page', operation: 'move', projectId: 'p', pageUid: 'home' };
+	const createFolder = {
+		resource: 'folder',
+		operation: 'createPageFolder',
+		projectId: 'p',
+		folderPath: 'products',
+		uid: 'shoes',
+	};
+
+	it('sends parent and a numeric index when both are set', async () => {
+		await node.execute.call(makeMockContext({ ...move, parent: '/products', index: '3' }) as never);
+
+		expect(firstSpiritApiRequestMock.mock.calls[0][0].body).toEqual({
+			parent: '/products',
+			index: 3,
+		});
+	});
+
+	it('sends an empty body when neither parent nor index is set', async () => {
+		await node.execute.call(makeMockContext({ ...move, parent: '', index: '' }) as never);
+
+		expect(firstSpiritApiRequestMock.mock.calls[0][0].body).toEqual({});
+	});
+
+	it('builds displayNames from the list entries', async () => {
+		await node.execute.call(
+			makeMockContext({
+				...createFolder,
+				displayNames: {
+					entry: [
+						{ language: 'DE', name: 'Schuhe' },
+						{ language: 'EN', name: 'Shoes' },
+					],
+				},
+				index: '',
+			}) as never,
+		);
+
+		expect(firstSpiritApiRequestMock.mock.calls[0][0].body).toEqual({
+			uid: 'shoes',
+			displayNames: { DE: 'Schuhe', EN: 'Shoes' },
+		});
+	});
+
+	it('takes the language from a resource locator value', async () => {
+		await node.execute.call(
+			makeMockContext({
+				...createFolder,
+				displayNames: {
+					entry: [{ language: { mode: 'list', value: 'DE' }, name: 'Schuhe' }],
+				},
+			}) as never,
+		);
+
+		expect(firstSpiritApiRequestMock.mock.calls[0][0].body).toEqual({
+			uid: 'shoes',
+			displayNames: { DE: 'Schuhe' },
+		});
+	});
+
+	it.each([[undefined], [{}], [{ entry: [] }], ['']])(
+		'leaves displayNames out for the empty list %j',
+		async (empty) => {
+			await node.execute.call(makeMockContext({ ...createFolder, displayNames: empty }) as never);
+
+			expect(firstSpiritApiRequestMock.mock.calls[0][0].body).toEqual({ uid: 'shoes' });
+		},
+	);
+
+	it('rejects a language that occurs twice before sending a request', async () => {
+		const run = node.execute.call(
+			makeMockContext({
+				...createFolder,
+				displayNames: {
+					entry: [
+						{ language: 'DE', name: 'Schuhe' },
+						{ language: { mode: 'id', value: 'DE' }, name: 'Treter' },
+					],
+				},
+			}) as never,
+		);
+
+		await expect(run).rejects.toBeInstanceOf(NodeOperationError);
+		await expect(run).rejects.toThrow(/"displayNames".*"DE"/);
+		expect(firstSpiritApiRequestMock).not.toHaveBeenCalled();
+	});
+
+	it('rejects a display name entry without a language', async () => {
+		const run = node.execute.call(
+			makeMockContext({
+				...createFolder,
+				displayNames: { entry: [{ language: '', name: 'Schuhe' }] },
+			}) as never,
+		);
+
+		await expect(run).rejects.toBeInstanceOf(NodeOperationError);
+		await expect(run).rejects.toThrow(/"displayNames".*language/);
+		expect(firstSpiritApiRequestMock).not.toHaveBeenCalled();
+	});
+
+	it('sends languages when creating a page reference folder', async () => {
+		await node.execute.call(
+			makeMockContext({
+				...createFolder,
+				operation: 'createPageReferenceFolder',
+				languages: '{"DE":{"label":"Shop","visible":true}}',
+			}) as never,
+		);
+
+		expect(firstSpiritApiRequestMock.mock.calls[0][0].body).toEqual({
+			uid: 'shoes',
+			languages: { DE: { label: 'Shop', visible: true } },
+		});
+	});
+
+	it('leaves languages out when empty', async () => {
+		await node.execute.call(
+			makeMockContext({
+				...createFolder,
+				operation: 'createPageReferenceFolder',
+				languages: '',
+			}) as never,
+		);
+
+		expect(firstSpiritApiRequestMock.mock.calls[0][0].body).toEqual({ uid: 'shoes' });
+	});
+
+	it('rejects languages that are not valid JSON', async () => {
+		const run = node.execute.call(
+			makeMockContext({
+				...createFolder,
+				operation: 'createPageReferenceFolder',
+				languages: '{nope',
+			}) as never,
+		);
+
+		await expect(run).rejects.toBeInstanceOf(NodeOperationError);
+		await expect(run).rejects.toThrow(/"languages".*JSON/);
+		expect(firstSpiritApiRequestMock).not.toHaveBeenCalled();
+	});
+
+	it.each(['createMediumFolder', 'createPageFolder', 'createTemplateFolder'])(
+		'%s does not send languages',
+		(operation) => {
+			const route = operationRoutes.find(
+				(r) => r.resource === 'folder' && r.operation === operation,
+			);
+			expect(route?.bodyParams).not.toContain('languages');
+		},
+	);
+
+	const updateFolder = {
+		resource: 'folder',
+		operation: 'updatePageReferenceFolder',
+		projectId: 'p',
+		folderPath: 'root/shop',
+	};
+
+	it('moves a folder without sending a name', async () => {
+		await node.execute.call(
+			makeMockContext({
+				...updateFolder,
+				name: '',
+				language: '',
+				parent: '/marketing',
+				index: '1',
+			}) as never,
+		);
+
+		expect(firstSpiritApiRequestMock.mock.calls[0][0].body).toEqual({
+			parent: '/marketing',
+			index: 1,
+		});
+	});
+
+	it('sends navigation languages as an object', async () => {
+		await node.execute.call(
+			makeMockContext({
+				...updateFolder,
+				languages: '{"DE":{"label":"Shop","visible":true}}',
+			}) as never,
+		);
+
+		expect(firstSpiritApiRequestMock.mock.calls[0][0].body).toEqual({
+			languages: { DE: { label: 'Shop', visible: true } },
+		});
+	});
+
+	it('renames a folder with name and language', async () => {
+		await node.execute.call(
+			makeMockContext({ ...updateFolder, name: 'Shop', language: 'DE' }) as never,
+		);
+
+		expect(firstSpiritApiRequestMock.mock.calls[0][0].body).toEqual({
+			name: 'Shop',
+			language: 'DE',
+		});
+	});
+
+	it('reads the template store container for a template folder', async () => {
+		await node.execute.call(
+			makeMockContext({
+				resource: 'folder',
+				operation: 'getTemplateFolder',
+				projectId: 'p',
+				container: 'page-templates',
+				folderPath: 'base',
+			}) as never,
+		);
+
+		expect(firstSpiritApiRequestMock.mock.calls[0][0].params).toMatchObject({
+			container: 'page-templates',
+			'**': 'base',
+		});
 	});
 });

@@ -157,13 +157,37 @@ export function renameBodyFields(show: Show): INodeProperties[] {
 	];
 }
 
-export function jsonBodyField(show: Show): INodeProperties {
+export const domEditorValidateExample = {
+	name: '<editor name>',
+	type: 'CMS_INPUT_DOM',
+	content: '<p>Test <b>bold</b></p>',
+};
+
+export const domEditorSetExample = {
+	name: '<editor name>',
+	type: 'CMS_INPUT_DOM',
+	configuration: {
+		formats: ['<format template UID>'],
+		linkEditors: ['<link template UID>'],
+	},
+};
+
+export const domLinkExample = {
+	language: 'EN',
+	text: 'Link text',
+	template: '<link template UID>',
+	form: {
+		editors: [{ name: '<editor name>', type: 'CMS_INPUT_TEXT', content: '<value>' }],
+	},
+};
+
+export function jsonBodyField(show: Show, example: object): INodeProperties {
 	return {
 		displayName: 'Body',
 		name: 'body',
 		type: 'json',
 		required: true,
-		default: '{}',
+		default: JSON.stringify(example, null, 2),
 		typeOptions: { alwaysOpenEditWindow: true },
 		displayOptions: { show },
 		description: 'The JSON request body as defined by the FirstSpirit REST API',
@@ -205,6 +229,54 @@ export function returnAllFields(show: Show): INodeProperties[] {
 			typeOptions: { minValue: 1 },
 			displayOptions: { show: { ...show, returnAll: [false] } },
 			description: 'Max number of results to return',
+		},
+	];
+}
+
+const FOLDER_HINT = 'The list shows only the first 100 folders, use By ID for any other folder';
+
+/** Folder picker; the list walks the store from its root, see searchFolderTree. */
+export function folderLocatorField(
+	name: string,
+	displayName: string,
+	description: string,
+	searchMethod: 'searchFolders' | 'searchParentFolders',
+	show: Show,
+	idPlaceholder: string,
+	required = true,
+): INodeProperties {
+	return {
+		...resourceLocatorField(name, displayName, description, searchMethod, show, idPlaceholder),
+		required,
+		hint: FOLDER_HINT,
+	};
+}
+
+export function parentFolderField(show: Show): INodeProperties {
+	return folderLocatorField(
+		'parent',
+		'Parent Folder Name or ID',
+		'The target folder, empty to stay in the current folder. Choose from the list, or specify a path using an <a href="https://docs.n8n.io/code/expressions/">expression</a>.',
+		'searchParentFolders',
+		show,
+		'e.g. /products/shoes',
+		false,
+	);
+}
+
+/** Optional target folder and position for the `move` operations (PATCH …/move). */
+export function moveFields(show: Show): INodeProperties[] {
+	return [
+		parentFolderField(show),
+		{
+			displayName: 'Index',
+			name: 'index',
+			type: 'string',
+			default: '',
+			placeholder: 'e.g. 0',
+			displayOptions: { show },
+			description:
+				'0-based final position among the siblings of the target folder, empty to keep it (beyond the sibling count appends)',
 		},
 	];
 }

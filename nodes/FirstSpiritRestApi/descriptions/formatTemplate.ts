@@ -1,5 +1,12 @@
 import { INodeProperties } from 'n8n-workflow';
-import { resourceLocatorField, stringField, templateSetUidField, textBodyField } from './shared';
+import {
+	resourceLocatorField,
+	stringField,
+	templateSetUidField,
+	textBodyField,
+	moveFields,
+	jsonBodyField,
+} from './shared';
 
 const show = { resource: ['formatTemplate'] };
 
@@ -9,6 +16,9 @@ const formatTemplateUidOperations = [
 	'getChannelSource',
 	'getChannelSources',
 	'setChannelSource',
+	'move',
+	'getSettings',
+	'updateSettings',
 ];
 
 const templateSetUidOperations = ['getChannelSource', 'setChannelSource'];
@@ -37,9 +47,20 @@ export const formatTemplateDescription: INodeProperties[] = [
 			},
 			{ name: 'Get Many', value: 'getAll', action: 'Get many format templates' },
 			{
+				name: 'Get Settings',
+				value: 'getSettings',
+				action: 'Get the settings of a format template',
+			},
+			{ name: 'Move', value: 'move', action: 'Move a format template' },
+			{
 				name: 'Set Channel Source',
 				value: 'setChannelSource',
 				action: 'Set a channel source of a format template',
+			},
+			{
+				name: 'Update Settings',
+				value: 'updateSettings',
+				action: 'Update the settings of a format template',
 			},
 		],
 	},
@@ -59,4 +80,9 @@ export const formatTemplateDescription: INodeProperties[] = [
 		resource: ['formatTemplate'],
 		operation: ['setChannelSource'],
 	}),
+	...moveFields({ resource: ['formatTemplate'], operation: ['move'] }),
+	jsonBodyField(
+		{ resource: ['formatTemplate'], operation: ['updateSettings'] },
+		{ tooltip: '<tooltip text>', display: 'INLINE', bold: true },
+	),
 ];

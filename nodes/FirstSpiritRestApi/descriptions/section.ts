@@ -1,9 +1,26 @@
 import { INodeProperties } from 'n8n-workflow';
-import { languageField, renameBodyFields, resourceLocatorField, stringField } from './shared';
+import {
+	languageField,
+	renameBodyFields,
+	resourceLocatorField,
+	stringField,
+	jsonBodyField,
+	domLinkExample,
+} from './shared';
 
 const show = { resource: ['section'] };
 
-const allOperations = ['add', 'delete', 'getForm', 'getFormEditor', 'rename', 'updateFormEditor'];
+const allOperations = [
+	'add',
+	'delete',
+	'getForm',
+	'getFormEditor',
+	'rename',
+	'updateFormEditor',
+	'getDomLink',
+	'getDomLinks',
+	'updateDomLink',
+];
 
 const existingSectionOperations = [
 	'delete',
@@ -11,11 +28,26 @@ const existingSectionOperations = [
 	'getFormEditor',
 	'rename',
 	'updateFormEditor',
+	'getDomLink',
+	'getDomLinks',
+	'updateDomLink',
 ];
 
-const editorNameOperations = ['getFormEditor', 'updateFormEditor'];
+const editorNameOperations = [
+	'getFormEditor',
+	'updateFormEditor',
+	'getDomLink',
+	'getDomLinks',
+	'updateDomLink',
+];
 
-const languageSuffixOperations = ['getFormEditor', 'updateFormEditor'];
+const languageSuffixOperations = [
+	'getFormEditor',
+	'updateFormEditor',
+	'getDomLink',
+	'getDomLinks',
+	'updateDomLink',
+];
 
 const renameOperations = ['rename'];
 
@@ -30,6 +62,16 @@ export const sectionDescription: INodeProperties[] = [
 		options: [
 			{ name: 'Add', value: 'add', action: 'Add a section to a body' },
 			{ name: 'Delete', value: 'delete', action: 'Delete a section from a body' },
+			{
+				name: 'Get DOM Link',
+				value: 'getDomLink',
+				action: 'Get an inline link of a DOM editor of a section',
+			},
+			{
+				name: 'Get DOM Links',
+				value: 'getDomLinks',
+				action: 'Get all inline links of a DOM editor of a section',
+			},
 			{ name: 'Get Form', value: 'getForm', action: 'Get the form of a section' },
 			{
 				name: 'Get Form Editor',
@@ -37,6 +79,11 @@ export const sectionDescription: INodeProperties[] = [
 				action: 'Get a form editor of a section',
 			},
 			{ name: 'Rename', value: 'rename', action: 'Rename a section' },
+			{
+				name: 'Update DOM Link',
+				value: 'updateDomLink',
+				action: 'Update an inline link of a DOM editor of a section',
+			},
 			{
 				name: 'Update Form Editor',
 				value: 'updateFormEditor',
@@ -131,4 +178,15 @@ export const sectionDescription: INodeProperties[] = [
 		description: 'The editor content value',
 	},
 	...renameBodyFields({ resource: ['section'], operation: renameOperations }),
+	{
+		displayName: 'Link Index',
+		name: 'index',
+		type: 'number',
+		required: true,
+		default: 0,
+		typeOptions: { minValue: 0 },
+		displayOptions: { show: { resource: ['section'], operation: ['getDomLink', 'updateDomLink'] } },
+		description: '0-based index of the inline link in the editor, as listed by Get DOM Links',
+	},
+	jsonBodyField({ resource: ['section'], operation: ['updateDomLink'] }, domLinkExample),
 ];
